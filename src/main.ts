@@ -1,13 +1,13 @@
 import * as core from '@actions/core'
 import * as github from '@actions/github'
-import { Label, PullRequest } from '@octokit/webhooks-types'
-import { addAssignee, addLabels, createPullRequest } from './pr'
+import type { Label, PullRequest } from '@octokit/webhooks-types'
+import { addAssignee, addLabels, createPullRequest } from './pr.js'
 import {
     cherryPickChangesToNewBranch,
     configureGitUser,
     fastForwardSubmodules
-} from './git'
-import { getListOfChangedFilePaths } from './diff'
+} from './git.js'
+import { getListOfChangedFilePaths } from './diff.js'
 
 /**
  * The main function for the action.

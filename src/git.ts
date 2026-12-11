@@ -1,6 +1,6 @@
 import * as io from '@actions/io'
 import * as exec from '@actions/exec'
-import { PullRequest } from '@octokit/webhooks-types'
+import type { PullRequest } from '@octokit/webhooks-types'
 
 /**
  * Asynchronously executes a git command, returning a promise containing its cmd output.

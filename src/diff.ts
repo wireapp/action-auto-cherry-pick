@@ -1,4 +1,4 @@
-import { gitExec } from './git'
+import { gitExec } from './git.js'
 
 export async function getListOfChangedFilePaths(
     targetBranch: string
