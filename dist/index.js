@@ -32388,7 +32388,7 @@ function warning(message, properties = {}) {
  * @param properties optional properties to add to the annotation.
  */
 function notice(message, properties = {}) {
-    issueCommand('notice', toCommandProperties(properties), message instanceof Error ? message.toString() : message);
+    command_issueCommand('notice', utils_toCommandProperties(properties), message instanceof Error ? message.toString() : message);
 }
 /**
  * Writes info to log with console.log.
@@ -37647,9 +37647,13 @@ async function cherryPickChangesToNewBranch(mergedPR, targetBranch, newBranchNam
     const cherryPickCommit = (await gitExec(['rev-parse', 'HEAD'])).stdout;
     await gitExec(['checkout', targetBranch]);
     await gitExec(['checkout', '-b', newBranchName]);
-    const cherryPickResult = (await gitExec(['cherry-pick', cherryPickCommit]))
-        .stdout;
-    const hasConflicts = cherryPickResult.includes('CONFLICT');
+    const cherryPickResult = await gitExec(['cherry-pick', cherryPickCommit]);
+    const hasConflicts = cherryPickResult.stdout.includes('CONFLICT');
+    if (!hasConflicts && (await isEmptyCherryPickInProgress())) {
+        // The changes are already part of the target branch
+        await gitExec(['cherry-pick', '--skip']);
+        return false;
+    }
     if (hasConflicts) {
         await gitExec(['add', '.']);
         let message = 'Commit with unresolved merge conflicts';
@@ -37672,6 +37676,24 @@ async function cherryPickChangesToNewBranch(mergedPR, targetBranch, newBranchNam
     if (result.exitCode !== 0) {
         throw new Error(`Failure to push changes to ${newBranchName}. Exit code: ${result.exitCode}; Message: ${result.stderr}`);
     }
+    return true;
+}
+/**
+ * Whether git stopped in the middle of a cherry-pick that would produce an
+ * empty commit, i.e. the changes are already present on the current branch.
+ */
+async function isEmptyCherryPickInProgress() {
+    const inProgress = await gitExec([
+        'rev-parse',
+        '--verify',
+        '--quiet',
+        'CHERRY_PICK_HEAD'
+    ]);
+    if (inProgress.exitCode !== 0) {
+        return false;
+    }
+    const stagedChanges = await gitExec(['diff', '--cached', '--quiet']);
+    return stagedChanges.exitCode === 0;
 }
 
 ;// CONCATENATED MODULE: ./src/diff.ts
@@ -37738,14 +37760,18 @@ async function run() {
         await configureGitUser(commitAuthorName, commitAuthorEmail);
         if (changedFilePaths.length === 0) {
             // no changes
-            console.log(`Skipping cherry-pick. No changes between current branch and target branch: ${targetBranch}}`);
+            console.log(`Skipping cherry-pick. No changes between current branch and target branch: ${targetBranch}`);
             return;
         }
         const tempBranchName = 'temp-branch-for-cherry-pick';
         if (shouldFastForwardSubmodules) {
             await fastForwardSubmodules(tempBranchName, submodulesTargetBranch, mergedPR);
         }
-        await cherryPickChangesToNewBranch(mergedPR, targetBranch, newBranchName, shouldFastForwardSubmodules);
+        const hasChanges = await cherryPickChangesToNewBranch(mergedPR, targetBranch, newBranchName, shouldFastForwardSubmodules);
+        if (!hasChanges) {
+            notice(`Skipping cherry-pick of PR #${mergedPR.number}: its changes are already in ${targetBranch}`);
+            return;
+        }
         const prTitle = prTitleSuffix.length > 0
             ? `${mergedPR.title} ${prTitleSuffix}`
             : mergedPR.title;
