@@ -66,7 +66,7 @@ export async function run(): Promise<void> {
         if (changedFilePaths.length === 0) {
             // no changes
             console.log(
-                `Skipping cherry-pick. No changes between current branch and target branch: ${targetBranch}}`
+                `Skipping cherry-pick. No changes between current branch and target branch: ${targetBranch}`
             )
             return
         }
@@ -78,12 +78,18 @@ export async function run(): Promise<void> {
                 mergedPR
             )
         }
-        await cherryPickChangesToNewBranch(
+        const hasChanges = await cherryPickChangesToNewBranch(
             mergedPR,
             targetBranch,
             newBranchName,
             shouldFastForwardSubmodules
         )
+        if (!hasChanges) {
+            core.notice(
+                `Skipping cherry-pick of PR #${mergedPR.number}: its changes are already in ${targetBranch}`
+            )
+            return
+        }
 
         const prTitle =
             prTitleSuffix.length > 0

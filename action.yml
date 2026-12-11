@@ -44,7 +44,9 @@ inputs:
 
 outputs:
     pr-number:
-        description: 'The number of the created PR'
+        description:
+            'The number of the created PR. Empty if the cherry-pick was skipped
+            because the changes are already in the target branch'
 
 runs:
     using: node24

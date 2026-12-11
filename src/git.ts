@@ -95,7 +95,7 @@ export async function cherryPickChangesToNewBranch(
     targetBranch: string,
     newBranchName: string,
     hasSubmodule: boolean
-): Promise<void> {
+): Promise<boolean> {
     const commitSha = mergedPR.merge_commit_sha
     if (commitSha == null) {
         throw Error('Unable to resolve merge commit reference')
@@ -107,9 +107,13 @@ export async function cherryPickChangesToNewBranch(
     const cherryPickCommit = (await gitExec(['rev-parse', 'HEAD'])).stdout
     await gitExec(['checkout', targetBranch])
     await gitExec(['checkout', '-b', newBranchName])
-    const cherryPickResult = (await gitExec(['cherry-pick', cherryPickCommit]))
-        .stdout
-    const hasConflicts = cherryPickResult.includes('CONFLICT')
+    const cherryPickResult = await gitExec(['cherry-pick', cherryPickCommit])
+    const hasConflicts = cherryPickResult.stdout.includes('CONFLICT')
+    if (!hasConflicts && (await isEmptyCherryPickInProgress())) {
+        // The changes are already part of the target branch
+        await gitExec(['cherry-pick', '--skip'])
+        return false
+    }
     if (hasConflicts) {
         await gitExec(['add', '.'])
         let message = 'Commit with unresolved merge conflicts'
@@ -133,4 +137,23 @@ export async function cherryPickChangesToNewBranch(
             `Failure to push changes to ${newBranchName}. Exit code: ${result.exitCode}; Message: ${result.stderr}`
         )
     }
+    return true
+}
+
+/**
+ * Whether git stopped in the middle of a cherry-pick that would produce an
+ * empty commit, i.e. the changes are already present on the current branch.
+ */
+async function isEmptyCherryPickInProgress(): Promise<boolean> {
+    const inProgress = await gitExec([
+        'rev-parse',
+        '--verify',
+        '--quiet',
+        'CHERRY_PICK_HEAD'
+    ])
+    if (inProgress.exitCode !== 0) {
+        return false
+    }
+    const stagedChanges = await gitExec(['diff', '--cached', '--quiet'])
+    return stagedChanges.exitCode === 0
 }
