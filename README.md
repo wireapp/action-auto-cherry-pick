@@ -30,7 +30,7 @@ jobs:
 
       - name: Cherry pick
         id: cherry-pick
-        uses: wireapp/action-auto-cherry-pick@v1.0.2
+        uses: wireapp/action-auto-cherry-pick@v2.0.0
         with:
           # Branch which will receive the automatic cherry-picks
           target-branch: 'develop'

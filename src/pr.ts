@@ -1,4 +1,4 @@
-import { PullRequest } from '@octokit/webhooks-types'
+import type { PullRequest } from '@octokit/webhooks-types'
 import * as github from '@actions/github'
 
 export async function createPullRequest(
@@ -14,8 +14,6 @@ export async function createPullRequest(
     let originalPrBodyMessage = ''
     if (mergedPR.body != null && mergedPR.body.trim() !== '') {
         originalPrBodyMessage = `Original PR description:\n\n-----\n${mergedPR.body}`
-    } else {
-        originalPrBodyMessage = ''
     }
     const prBody =
         'This PR was automatically cherry-picked based on the following PR:\n' +

@@ -5,46 +5,36 @@
  * Specifically, the inputs listed in `action.yml` should be set as environment
  * variables following the pattern `INPUT_<INPUT_NAME>`.
  */
+import { jest } from '@jest/globals'
 
-import * as core from '@actions/core'
-import * as main from '../src/main'
+const getInput = jest.fn<(name: string) => string>()
+const setFailed = jest.fn<(message: string | Error) => void>()
+const setOutput = jest.fn<(name: string, value: unknown) => void>()
 
-// Mock the action's main function
-const runMock = jest.spyOn(main, 'run')
+jest.unstable_mockModule('@actions/core', () => ({
+    getInput,
+    setFailed,
+    setOutput
+}))
 
-// Mock the GitHub Actions core library
-// let debugMock: jest.SpiedFunction<typeof core.debug>
-// let errorMock: jest.SpiedFunction<typeof core.error>
-let getInputMock: jest.SpiedFunction<typeof core.getInput>
-let setFailedMock: jest.SpiedFunction<typeof core.setFailed>
-// let setOutputMock: jest.SpiedFunction<typeof core.setOutput>
+// TODO: Add further testing with a mocked PR payload
+jest.unstable_mockModule('@actions/github', () => ({
+    context: { payload: {}, repo: { owner: 'wireapp', repo: 'test' } },
+    getOctokit: jest.fn()
+}))
+
+const { run } = await import('../src/main.js')
 
 describe('action', () => {
-    beforeEach(() => {
-        jest.clearAllMocks()
+    it('does not run if it is not a pr', async () => {
+        getInput.mockImplementation(name =>
+            name === 'target-branch' ? 'main' : ''
+        )
 
-        // debugMock = jest.spyOn(core, 'debug').mockImplementation()
-        // errorMock = jest.spyOn(core, 'error').mockImplementation()
-        getInputMock = jest.spyOn(core, 'getInput').mockImplementation()
-        setFailedMock = jest.spyOn(core, 'setFailed').mockImplementation()
-        // setOutputMock = jest.spyOn(core, 'setOutput').mockImplementation()
-    })
+        await run()
 
-    // TODO: Add further testing. Mock the github context somehow
-
-    it('do not run if it is not a pr', async () => {
-        // Set the action's inputs as return values from core.getInput()
-        getInputMock.mockImplementation(name => {
-            switch (name) {
-                case 'target-branch':
-                    return 'main'
-                default:
-                    return ''
-            }
-        })
-
-        await main.run()
-        expect(runMock).toHaveReturned()
-        expect(setFailedMock).toHaveBeenCalled()
+        expect(setFailed).toHaveBeenCalledWith(
+            expect.stringContaining('merged-pr event')
+        )
     })
 })

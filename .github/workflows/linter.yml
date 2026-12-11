@@ -11,8 +11,6 @@ on:
 
 permissions:
     contents: read
-    packages: read
-    statuses: write
 
 jobs:
     lint:
@@ -22,13 +20,11 @@ jobs:
         steps:
             - name: Checkout
               id: checkout
-              uses: actions/checkout@v4
-              with:
-                  fetch-depth: 0
+              uses: actions/checkout@v7
 
             - name: Setup Node.js
               id: setup-node
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v7
               with:
                   node-version-file: .node-version
                   cache: npm
@@ -37,16 +33,14 @@ jobs:
               id: install
               run: npm ci
 
+            - name: Check Format
+              id: format
+              run: npm run format:check
+
             - name: Lint Codebase
-              id: super-linter
-              uses: super-linter/super-linter/slim@v7
-              env:
-                  DEFAULT_BRANCH: main
-                  FILTER_REGEX_EXCLUDE: dist/**/*
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  TYPESCRIPT_DEFAULT_STYLE: prettier
-                  VALIDATE_ALL_CODEBASE: true
-                  VALIDATE_JAVASCRIPT_STANDARD: false
-                  VALIDATE_JSCPD: false
-                  VALIDATE_MARKDOWN: false
-                  VALIDATE_TYPESCRIPT_STANDARD: false
+              id: lint
+              run: npm run lint
+
+            - name: Test
+              id: test
+              run: npm run ci-test
